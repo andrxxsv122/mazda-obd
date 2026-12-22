@@ -135,7 +135,7 @@ const P=[
  {k:'rpm',n:'RPM',u:'rpm',min:0,max:7000,pid:'0C',b:2,f:(a,b)=>(a*256+b)/4,fast:1},
  {k:'spd',n:'Velocidad',u:'km/h',min:0,max:200,pid:'0D',b:1,f:a=>a,fast:1},
  {k:'ect',n:'Temp. motor',u:'°C',min:-20,max:130,pid:'05',b:1,f:a=>a-40},
- {k:'volt',n:'Batería',u:'V',min:10,max:16,at:'ATRV'},
+ {k:'volt',n:'Batería',u:'V',min:10,max:16,pid:'42',b:2,f:(a,b)=>(a*256+b)/1000,at:'ATRV'},
  {k:'fuel',n:'Consumo',u:'L/100km',min:0,max:25},
  {k:'load',n:'Carga del motor',u:'%',min:0,max:100,pid:'04',b:1,f:a=>a*100/255,fast:1},
  {k:'tps',n:'Acelerador',u:'%',min:0,max:100,pid:'11',b:1,f:a=>a*100/255,fast:1},
@@ -252,10 +252,10 @@ async function loop(){
     for(const p of list){
       if(!running)break;
       while(busy)await new Promise(r=>setTimeout(r,50));
-      if(p.at){const r=clean(await send(p.at));const v=parseFloat(r);if(isFinite(v))push(p.k,v,now());continue}
+      if(p.at&&(p.useAt||!p.pid)){const r=clean(await send(p.at));const v=parseFloat(r);if(isFinite(v))push(p.k,v,now());continue}
       const r=await send('01'+p.pid),b=bytesFor(r,p.pid);
       if(b&&b.length>=p.b){fails[p.k]=0;push(p.k,p.f(b[0],b[1]),now())}
-      else if(/NO DATA|\?/i.test(r)||r===''){fails[p.k]=(fails[p.k]||0)+1;if(fails[p.k]>=3){dead[p.k]=1;log(p.n+': sin soporte')}}
+      else if(/NO DATA|\?/i.test(r)||r===''){fails[p.k]=(fails[p.k]||0)+1;if(fails[p.k]>=3){if(p.at){p.useAt=1;log(p.n+': usando voltaje del adaptador')}else{dead[p.k]=1;log(p.n+': sin soporte')}}}
     }
     derive(now());render();cycle++;
   }
