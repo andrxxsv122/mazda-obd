@@ -205,7 +205,7 @@ demoTimer=setInterval(demoStep,500);for(let i=0;i<60;i++)demoStep();
 
 /* ---------- Bluetooth + ELM327 ---------- */
 const SVC=['0000fff0-0000-1000-8000-00805f9b34fb','0000ffe0-0000-1000-8000-00805f9b34fb','000018f0-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','0000ae30-0000-1000-8000-00805f9b34fb','0000beef-0000-1000-8000-00805f9b34fb'];
-let dev,wr,nt,buf='',waiter=null,running=false,isCAN=true;
+let showAll=false,dev,wr,nt,buf='',waiter=null,running=false,isCAN=true;
 const enc=new TextEncoder(),dec=new TextDecoder();
 function onData(e){buf+=dec.decode(e.target.value);if(buf.includes('>')&&waiter){const r=buf.split('>')[0];buf='';const w=waiter;waiter=null;w(r)}}
 async function write(s){const d=enc.encode(s);for(let i=0;i<d.length;i+=20){const ch=d.slice(i,i+20);if(wr.properties.writeWithoutResponse&&!wr.properties.write)await wr.writeValueWithoutResponse(ch);else await wr.writeValue(ch)}}
@@ -217,7 +217,9 @@ async function connect(){
   if(!navigator.bluetooth){showWarn('Este navegador no permite Bluetooth en páginas web. En iPhone abre esta página con la app <b>Bluefy</b>; en Android, con Chrome.');return}
   try{
     status('Buscando adaptador…','busy');
-    dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SVC});
+    const NAMES=['OBD','V-LINK','IOS','Vgate','vLink','VEEPEAK','Veepeak','KONNWEI','Android-Vlink','Carista','OBDLink','ELM','Viecar','BLE'];
+    const flt=[...SVC.map(s=>({services:[s]})),...NAMES.map(n=>({namePrefix:n}))];
+    dev=await navigator.bluetooth.requestDevice(showAll?{acceptAllDevices:true,optionalServices:SVC}:{filters:flt,optionalServices:SVC});
     dev.addEventListener('gattserverdisconnected',()=>{running=false;live=false;status('Se perdió la conexión con el adaptador.','');$('conn').textContent='Conectar adaptador';$('dtc').disabled=true});
     status('Conectando con '+(dev.name||'el adaptador')+'…','busy');
     const srv=await dev.gatt.connect();
@@ -226,7 +228,7 @@ async function connect(){
     for(const s of svcs){let cs=[];try{cs=await s.getCharacteristics()}catch(e){}
       const n=cs.find(c=>c.properties.notify||c.properties.indicate),w=cs.find(c=>c.properties.write||c.properties.writeWithoutResponse);
       if(n&&w){nt=n;wr=w;log('Servicio '+s.uuid);break}}
-    if(!wr){throw new Error('No encontré el canal de datos del adaptador. Puede que no sea un ELM327 Bluetooth LE.')}
+    if(!wr){throw new Error('Ese dispositivo no es el adaptador OBD (o no es Bluetooth LE). Vuelve a tocar Conectar y prueba con otro de la lista.')}
     await nt.startNotifications();nt.addEventListener('characteristicvaluechanged',onData);
     status('Iniciando comunicación con el auto…','busy');
     for(const c of ['ATZ','ATE0','ATL0','ATS0','ATH0','ATSP0']){const r=await send(c,c=='ATZ'?4000:2000);log(c+' → '+clean(r))}
@@ -238,7 +240,7 @@ async function connect(){
     try{await navigator.wakeLock?.request('screen')}catch(e){}
     loop();
   }catch(e){
-    if(e.name=='NotFoundError'){status('No elegiste ningún adaptador.','');return}
+    if(e.name=='NotFoundError'){status('No elegiste ningún adaptador.','');if(!showAll)showWarn('¿No apareció tu adaptador en la lista? <button id="all">Mostrar todos los dispositivos</button>'),$('all').onclick=()=>{showAll=true;hideWarn();connect()};return}
     status('No se pudo conectar.','');showWarn(esc(e.message||String(e)));log('Error: '+e);try{dev?.gatt?.disconnect()}catch(_){}
   }
 }
