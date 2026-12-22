@@ -189,8 +189,8 @@ function drawChecks(){
   c.push(e==null?{s:'na',t:'Temperatura del motor',m:'Sin dato todavía.'}:{s:stateOf('ect',e),t:'Temperatura del motor',m:`${e.toFixed(0)} °C ahora. Normal en marcha: 85–100 °C.${e<70?' Aún está frío; evita exigirlo.':e>105?' ¡Detente en un lugar seguro y apaga el motor!':''}`});
   if(v!=null){const on=(rpm||0)>500,ok=on?(v>=13.3&&v<=14.8):(v>=12.3);c.push({s:on?(v<13||v>14.9?'bad':ok?'ok':'warn'):(v<12?'bad':ok?'ok':'warn'),t:on?'Carga del alternador':'Batería en reposo',m:on?`${v.toFixed(2)} V con motor encendido. Sano: 13,3–14,8 V.`:`${v.toFixed(2)} V con motor apagado. Cargada: 12,4–12,7 V.`})}
   else c.push({s:'na',t:'Batería',m:'Sin dato todavía.'});
-  if(l!=null||s!=null){const tot=(l||0)+(s||0),a=Math.abs(tot);c.push({s:a>20?'bad':a>10?'warn':'ok',t:'Mezcla de combustible',m:`Corrección total ${tot>0?'+':''}${tot.toFixed(1)} %. Dentro de ±10 % es normal.`})}
-  if(rpm!=null&&spd!=null&&spd<1&&(e??0)>75)c.push({s:rpm<550||rpm>1050?'warn':'ok',t:'Ralentí',m:`${Math.round(rpm)} rpm detenido. Típico: 650–900 rpm.`});
+  const L2=stats(S.ltft),S2=stats(S.stft);if(L2||S2){const tot=(L2?L2.avg:0)+(S2?S2.avg:0),a=Math.abs(tot);c.push({s:a>20?'bad':a>10?'warn':'ok',t:'Mezcla de combustible',m:`Corrección promedio de los últimos 2 min: ${tot>0?'+':''}${tot.toFixed(1)} %. Dentro de ±10 % es normal.${tot<-10?' Negativo = el motor está quitando combustible (mezcla algo rica).':tot>10?' Positivo = el motor está agregando combustible (posible entrada de aire).':''}`})}
+  if(rpm!=null&&spd!=null&&spd<1&&(e??0)>75)c.push({s:rpm<550||rpm>1000?'warn':'ok',t:'Ralentí',m:`${Math.round(rpm)} rpm detenido. Típico en Mazda con motor caliente: 600–900 rpm.`});
   $('checks').innerHTML=c.map(x=>`<div class="chk"><i class="dot ${x.s}"></i><div><b>${esc(x.t)}</b><p>${esc(x.m)}</p></div></div>`).join('');
 }
 let raf=0;function render(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;drawGauge();drawSide();drawTiles();drawChecks()})}
@@ -253,6 +253,7 @@ async function loop(){
       if(!running)break;
       while(busy)await new Promise(r=>setTimeout(r,50));
       if(p.at&&(p.useAt||!p.pid)){const r=clean(await send(p.at));const v=parseFloat(r);if(isFinite(v))push(p.k,v,now());continue}
+      if(p.k=='volt'&&!p.logged){p.logged=1;log('Batería: leyendo del computador del auto (PID 42)')}
       const r=await send('01'+p.pid),b=bytesFor(r,p.pid);
       if(b&&b.length>=p.b){fails[p.k]=0;push(p.k,p.f(b[0],b[1]),now())}
       else if(/NO DATA|\?/i.test(r)||r===''){fails[p.k]=(fails[p.k]||0)+1;if(fails[p.k]>=3){if(p.at){p.useAt=1;log(p.n+': usando voltaje del adaptador')}else{dead[p.k]=1;log(p.n+': sin soporte')}}}
