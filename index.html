@@ -70,6 +70,13 @@ header h1 span{color:var(--glow)}
     <div class="side" id="side"></div>
   </div>
   <p class="note">Mira el tablero solo con el auto detenido o deja que lo vea tu acompañante.</p>
+  <form id="cal" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">
+    <label for="calV" class="note" style="flex:1 1 100%">¿La batería marca distinto que tu voltímetro? Escribe el voltaje real medido (con el auto conectado y en marcha) y toca Calibrar.</label>
+    <input id="calV" type="number" step="0.1" min="10" max="16" inputmode="decimal" placeholder="Ej: 13.7" style="font:16px Barlow;min-height:44px;width:120px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)">
+    <button type="submit">Calibrar</button>
+    <button type="button" id="calR">Quitar calibración</button>
+    <span id="calMsg" class="note"></span>
+  </form>
 </section>
 
 <style>
@@ -146,7 +153,7 @@ const P=[
 ];
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const WIN=120;
+const WIN=120;let vF=1,rawV=null;try{vF=parseFloat(localStorage.getItem('voltFactor'))||1}catch(e){}
 let S={},live=false,t0=0,demoT=0,demoTimer=null,dead={};
 P.forEach(p=>S[p.k]=[]);
 const now=()=>(performance.now()-t0)/1000;
@@ -252,10 +259,10 @@ async function loop(){
     for(const p of list){
       if(!running)break;
       while(busy)await new Promise(r=>setTimeout(r,50));
-      if(p.at&&(p.useAt||!p.pid)){const r=clean(await send(p.at));const v=parseFloat(r);if(isFinite(v))push(p.k,v,now());continue}
+      if(p.at&&(p.useAt||!p.pid)){const r=clean(await send(p.at));const v=parseFloat(r);if(isFinite(v)){rawV=v;push(p.k,v*vF,now())}continue}
       if(p.k=='volt'&&!p.logged){p.logged=1;log('Batería: leyendo del computador del auto (PID 42)')}
       const r=await send('01'+p.pid),b=bytesFor(r,p.pid);
-      if(b&&b.length>=p.b){fails[p.k]=0;push(p.k,p.f(b[0],b[1]),now())}
+      if(b&&b.length>=p.b){fails[p.k]=0;let v=p.f(b[0],b[1]);if(p.k=='volt'){rawV=v;v*=vF}push(p.k,v,now())}
       else if(/NO DATA|\?/i.test(r)||r===''){fails[p.k]=(fails[p.k]||0)+1;if(fails[p.k]>=3){if(p.at){p.useAt=1;log(p.n+': usando voltaje del adaptador')}else{dead[p.k]=1;log(p.n+': sin soporte')}}}
     }
     derive(now());render();cycle++;
@@ -278,6 +285,12 @@ function showWarn(h){$('warnBox').innerHTML=h;$('warnBox').hidden=false}
 function hideWarn(){$('warnBox').hidden=true}
 $('conn').addEventListener('click',()=>{if(live){running=false;try{dev.gatt.disconnect()}catch(e){}}else connect()});
 $('dtc').addEventListener('click',readDTC);
+function calMsg(){$('calMsg').textContent=vF!=1?`Calibración activa (×${vF.toFixed(3)}).`:''}calMsg();
+$('cal').addEventListener('submit',e=>{e.preventDefault();const real=parseFloat($('calV').value.replace(',','.'));
+  if(!live||rawV==null){$('calMsg').textContent='Primero conecta el adaptador con el motor encendido.';return}
+  if(!(real>=10&&real<=16)){$('calMsg').textContent='Escribe un voltaje entre 10 y 16.';return}
+  vF=real/rawV;try{localStorage.setItem('voltFactor',vF)}catch(_){}S.volt=[];calMsg();render()});
+$('calR').addEventListener('click',()=>{vF=1;try{localStorage.removeItem('voltFactor')}catch(_){}S.volt=[];calMsg();render()});
 if(!navigator.bluetooth)showWarn('Para conectarte en vivo abre esta página en la app <b>Bluefy</b> (iPhone) o en Chrome (Android). Mientras tanto ves datos de ejemplo.');
 }
 </script>
