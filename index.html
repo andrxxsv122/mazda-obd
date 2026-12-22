@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0c0d10">
+<title>Mi Mazda en vivo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c0d10;--panel:#15171c;--line:#262a32;--ink:#eef0f3;--mute:#9aa1ad;--red:#c8102e;--glow:#ff3b4f;--ok:#3ecf8e;--warn:#f5b83d;--bad:#ff4d5e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h2{font-size:28px;margin-bottom:14px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+button:disabled{opacity:.5}
+.pri{background:var(--red);border-color:var(--red)}
+.note{color:var(--mute);font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:16px 0 8px}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:38px}
+header h1 span{color:var(--glow)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+#st{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px;margin:4px 0 0}
+#led{width:10px;height:10px;border-radius:50%;background:var(--line)}
+#led.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+#led.busy{background:var(--warn)}
+#warnBox{background:#2a0d13;border:1px solid #4a1820;border-radius:12px;padding:12px 14px;margin-top:10px}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Mi <span>Mazda</span> en vivo</h1>
+      <p id="st"><i id="led"></i><span id="stTxt">Desconectado. Mostrando datos de ejemplo.</span></p>
+    </div>
+    <div class="acts">
+      <button class="pri" id="conn">Conectar adaptador</button>
+      <button id="dtc" disabled>Leer códigos de falla</button>
+    </div>
+  </div>
+  <div class="wrap"><div id="warnBox" hidden></div></div>
+</header>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;margin-top:12px}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+.cluster{background:radial-gradient(ellipse at 50% 60%,#1c1f26,#0c0d10 70%);border:1px solid var(--line);border-radius:20px;padding:10px}
+.cluster svg{width:100%;height:auto;display:block}
+.side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.big{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;justify-content:space-between}
+.big .l{color:var(--mute);font-size:14px}
+.big .num{font-size:44px}
+.big .num small{font-size:18px;color:var(--mute);margin-left:4px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0}
+</style>
+<section class="wrap">
+  <div class="hero">
+    <div class="cluster"><svg id="gauge" viewBox="0 0 400 270" role="img" aria-label="Cuentarrevoluciones y velocidad"></svg></div>
+    <div class="side" id="side"></div>
+  </div>
+  <p class="note">Mira el tablero solo con el auto detenido o deja que lo vea tu acompañante.</p>
+</section>
+
+<style>
+section.blk{margin-top:32px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.tile .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tile .l{color:var(--mute);font-size:14px}
+.tile .num{font-size:30px}
+.tile .num small{font-size:15px;color:var(--mute);margin-left:3px}
+.tile svg{width:100%;height:54px;display:block;margin-top:6px}
+.tile .rng{font-size:13px;color:var(--mute)}
+.tile.off{opacity:.45}
+</style>
+<section class="wrap blk">
+  <h2>Últimos 2 minutos</h2>
+  <div class="tiles" id="tiles"></div>
+</section>
+
+<style>
+.checks{display:grid;gap:10px}
+.chk{display:grid;grid-template-columns:14px minmax(0,1fr);gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.chk b{display:block;font-size:17px}
+.chk p{margin:2px 0 0;color:var(--mute);font-size:15px}
+.dot{width:14px;height:14px;border-radius:50%;margin-top:5px}
+.ok{background:var(--ok)}.warn{background:var(--warn)}.bad{background:var(--bad)}.na{background:var(--line)}
+#codes .chk b{font-family:"Barlow Condensed";font-size:22px}
+</style>
+<section class="wrap blk">
+  <h2>Chequeo de salud</h2>
+  <div class="checks" id="checks"></div>
+</section>
+<section class="wrap blk" id="codesBox" hidden>
+  <h2>Códigos de falla</h2>
+  <div class="checks" id="codes"></div>
+  <p class="note">Busca el código junto a "Mazda" y tu modelo para ver causas típicas, o llévalo al taller.</p>
+</section>
+
+<style>
+details{margin:32px 0 48px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+details ol{padding-left:20px;margin:10px 0 0}
+details li{margin:6px 0}
+#log{font:12px/1.4 ui-monospace,monospace;color:var(--mute);white-space:pre-wrap;max-height:180px;overflow:auto;margin-top:10px}
+</style>
+<section class="wrap">
+  <details>
+    <summary>Cómo conectarse</summary>
+    <ol>
+      <li>Abre esta página en el navegador <b>Bluefy</b> (gratis en la App Store). Safari y Chrome de iPhone no permiten Bluetooth en páginas web.</li>
+      <li><b>Cierra Car Scanner</b> por completo: el adaptador acepta una sola conexión a la vez.</li>
+      <li>Con el adaptador enchufado y el contacto o motor encendido, pulsa <b>Conectar adaptador</b> y elige el tuyo de la lista (suele llamarse OBDII, V-LINK, IOS-Vlink, Vgate o similar).</li>
+      <li>Para que la pantalla no se apague, en Bluefy activa "mantener pantalla encendida" si aparece, o súbele el tiempo de bloqueo al iPhone mientras la usas.</li>
+    </ol>
+    <p class="note">Solo lee datos; no borra códigos ni cambia nada del auto.</p>
+    <div id="log"></div>
+  </details>
+</section>
+
+<script>
+{
+const P=[
+ {k:'rpm',n:'RPM',u:'rpm',min:0,max:7000,pid:'0C',b:2,f:(a,b)=>(a*256+b)/4,fast:1},
+ {k:'spd',n:'Velocidad',u:'km/h',min:0,max:200,pid:'0D',b:1,f:a=>a,fast:1},
+ {k:'ect',n:'Temp. motor',u:'°C',min:-20,max:130,pid:'05',b:1,f:a=>a-40},
+ {k:'volt',n:'Batería',u:'V',min:10,max:16,at:'ATRV'},
+ {k:'fuel',n:'Consumo',u:'L/100km',min:0,max:25},
+ {k:'load',n:'Carga del motor',u:'%',min:0,max:100,pid:'04',b:1,f:a=>a*100/255,fast:1},
+ {k:'tps',n:'Acelerador',u:'%',min:0,max:100,pid:'11',b:1,f:a=>a*100/255,fast:1},
+ {k:'stft',n:'Ajuste combustible corto',u:'%',min:-25,max:25,pid:'06',b:1,f:a=>a/1.28-100},
+ {k:'ltft',n:'Ajuste combustible largo',u:'%',min:-25,max:25,pid:'07',b:1,f:a=>a/1.28-100},
+ {k:'iat',n:'Temp. aire admisión',u:'°C',min:-20,max:80,pid:'0F',b:1,f:a=>a-40},
+ {k:'maf',n:'Flujo de aire (MAF)',u:'g/s',min:0,max:80,pid:'10',b:2,f:(a,b)=>(a*256+b)/100,fast:1}
+];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const WIN=120;
+let S={},live=false,t0=0,demoT=0,demoTimer=null,dead={};
+P.forEach(p=>S[p.k]=[]);
+const now=()=>(performance.now()-t0)/1000;
+function push(k,v,t){const a=S[k];a.push([t,v]);while(a.length&&a[0][0]<t-WIN)a.shift()}
+function last(k){const a=S[k];return a.length?a[a.length-1][1]:null}
+function log(m){const l=$('log');l.textContent=(l.textContent+'\n'+m).split('\n').slice(-60).join('\n');l.scrollTop=1e6}
+function status(txt,cls){$('stTxt').textContent=txt;$('led').className=cls||''}
+
+/* ---------- dibujo ---------- */
+const pk=k=>P.find(p=>p.k==k);
+const fmt=(v,k)=>v==null?'—':(k=='volt'?v.toFixed(1):Math.abs(v)<10&&k!='rpm'&&k!='spd'?v.toFixed(1):Math.round(v));
+function stats(a){if(!a.length)return null;let mn=1e9,mx=-1e9,s=0;for(const [,v] of a){mn=Math.min(mn,v);mx=Math.max(mx,v);s+=v}return{mn,mx,avg:s/a.length}}
+function arc(cx,cy,r,a0,a1){const p=a=>[cx+r*Math.cos(a),cy+r*Math.sin(a)],[x0,y0]=p(a0),[x1,y1]=p(a1);return`M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 ${a1-a0>Math.PI?1:0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`}
+const A0=Math.PI*0.75,SW=Math.PI*1.5;
+let ticks='';for(let i=0;i<=7;i++){const a=A0+SW*i/7,c=Math.cos(a),s=Math.sin(a);ticks+=`<line x1="${200+c*128}" y1="${165+s*128}" x2="${200+c*142}" y2="${165+s*142}" stroke="${i>=6?'#ff3b4f':'#5b6270'}" stroke-width="3"/><text x="${200+c*110}" y="${170+s*110}" fill="${i>=6?'#ff3b4f':'#9aa1ad'}" font-size="15" text-anchor="middle" font-family="Barlow Condensed">${i}</text>`}
+function drawGauge(){
+  const rpm=last('rpm'),spd=last('spd'),f=Math.min(1,(rpm||0)/7000);
+  $('gauge').innerHTML=`<path d="${arc(200,165,150,A0,A0+SW)}" stroke="#20232b" stroke-width="14" fill="none" stroke-linecap="round"/>
+  <path d="${arc(200,165,150,A0+SW*6/7,A0+SW)}" stroke="#4a1820" stroke-width="14" fill="none"/>
+  ${f>0.002?`<path d="${arc(200,165,150,A0,A0+SW*f)}" stroke="${f>6/7?'#ff3b4f':'#c8102e'}" stroke-width="14" fill="none" stroke-linecap="round" style="filter:drop-shadow(0 0 6px #ff3b4f88)"/>`:''}${ticks}
+  <text x="200" y="168" fill="#eef0f3" font-size="76" text-anchor="middle" font-family="Barlow Condensed" font-weight="700">${spd==null?'—':Math.round(spd)}</text>
+  <text x="200" y="194" fill="#9aa1ad" font-size="16" text-anchor="middle" font-family="Barlow">km/h</text>
+  <text x="200" y="250" fill="#eef0f3" font-size="22" text-anchor="middle" font-family="Barlow Condensed">${rpm==null?'— rpm':Math.round(rpm)+' rpm'}</text>
+  <text x="200" y="268" fill="#5b6270" font-size="12" text-anchor="middle" font-family="Barlow">×1000 rpm</text>`;
+}
+function stateOf(k,v){if(v==null)return'na';
+  if(k=='ect')return v>105?'bad':v>100?'warn':v<70?'warn':'ok';
+  if(k=='volt')return v<11.8||v>15?'bad':v<12.4||v>14.8?'warn':'ok';
+  if(k=='ltft'||k=='stft')return Math.abs(v)>20?'bad':Math.abs(v)>10?'warn':'ok';return'ok'}
+const col={ok:'var(--ok)',warn:'var(--warn)',bad:'var(--bad)',na:'var(--ok)'};
+function drawSide(){$('side').innerHTML=['ect','volt','fuel','load'].map(k=>{const p=pk(k),v=last(k),f=v==null?0:Math.max(0,Math.min(1,(v-p.min)/(p.max-p.min)));
+  return`<div class="big"><span class="l">${p.n}</span><span class="num">${fmt(v,k)}<small>${p.u}</small></span><div class="bar"><i style="width:${f*100}%;background:${col[stateOf(k,v)]}"></i></div></div>`}).join('')}
+function spark(a,t){if(!a.length)return'';const W=260,H=54;let mn=1e9,mx=-1e9;for(const [,v] of a){mn=Math.min(mn,v);mx=Math.max(mx,v)}if(mx-mn<1e-6){mx+=1;mn-=1}
+  const X=x=>(x-(t-WIN))/WIN*W,Y=v=>H-4-(v-mn)/(mx-mn)*(H-8);
+  return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${a.map((q,i)=>(i?'L':'M')+X(q[0]).toFixed(1)+' '+Y(q[1]).toFixed(1)).join('')}" fill="none" stroke="#c8102e" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`}
+function drawTiles(){const t=live?now():demoT;$('tiles').innerHTML=P.map(p=>{const a=S[p.k],st=stats(a),v=last(p.k),off=dead[p.k]&&!a.length;
+  return`<div class="tile${off?' off':''}"><div class="top"><span class="l">${p.n}</span><span class="num">${fmt(v,p.k)}<small>${p.u}</small></span></div>${a.length?spark(a,t)+`<div class="rng">mín ${fmt(st.mn,p.k)} · prom ${fmt(st.avg,p.k)} · máx ${fmt(st.mx,p.k)}</div>`:`<div class="rng">${off?'Tu auto no informa este dato':'Esperando datos…'}</div>`}</div>`}).join('')}
+function drawChecks(){
+  const c=[],e=last('ect'),v=last('volt'),rpm=last('rpm'),spd=last('spd'),l=last('ltft'),s=last('stft');
+  c.push(e==null?{s:'na',t:'Temperatura del motor',m:'Sin dato todavía.'}:{s:stateOf('ect',e),t:'Temperatura del motor',m:`${e.toFixed(0)} °C ahora. Normal en marcha: 85–100 °C.${e<70?' Aún está frío; evita exigirlo.':e>105?' ¡Detente en un lugar seguro y apaga el motor!':''}`});
+  if(v!=null){const on=(rpm||0)>500,ok=on?(v>=13.3&&v<=14.8):(v>=12.3);c.push({s:on?(v<13||v>14.9?'bad':ok?'ok':'warn'):(v<12?'bad':ok?'ok':'warn'),t:on?'Carga del alternador':'Batería en reposo',m:on?`${v.toFixed(2)} V con motor encendido. Sano: 13,3–14,8 V.`:`${v.toFixed(2)} V con motor apagado. Cargada: 12,4–12,7 V.`})}
+  else c.push({s:'na',t:'Batería',m:'Sin dato todavía.'});
+  if(l!=null||s!=null){const tot=(l||0)+(s||0),a=Math.abs(tot);c.push({s:a>20?'bad':a>10?'warn':'ok',t:'Mezcla de combustible',m:`Corrección total ${tot>0?'+':''}${tot.toFixed(1)} %. Dentro de ±10 % es normal.`})}
+  if(rpm!=null&&spd!=null&&spd<1&&(e??0)>75)c.push({s:rpm<550||rpm>1050?'warn':'ok',t:'Ralentí',m:`${Math.round(rpm)} rpm detenido. Típico: 650–900 rpm.`});
+  $('checks').innerHTML=c.map(x=>`<div class="chk"><i class="dot ${x.s}"></i><div><b>${esc(x.t)}</b><p>${esc(x.m)}</p></div></div>`).join('');
+}
+let raf=0;function render(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;drawGauge();drawSide();drawTiles();drawChecks()})}
+function derive(t){const m=last('maf'),v=last('spd');if(m!=null&&v!=null&&v>3)push('fuel',(m*3600/(14.7*745))/v*100,t)}
+
+/* ---------- demo mientras no hay conexión ---------- */
+let sp=0,ect=60;
+function demoStep(){demoT+=0.5;const tg=50+35*Math.sin(demoT/18);sp+=(Math.max(0,tg)-sp)*.1;const g=sp<15?1:sp<30?2:sp<50?3:sp<70?4:5,r=[0,120,68,46,35,29][g];
+  const rpm=sp<2?750:Math.max(900,sp*r),tps=Math.min(60,10+(tg-sp)*2+sp*.15),load=Math.min(95,20+tps*1.1),maf=rpm*load/100*.012;ect+=(90-ect)*.01;
+  const row={rpm,spd:sp,ect,volt:14.1+(Math.random()-.5)*.1,load,tps,stft:(Math.random()-.5)*5,ltft:3,iat:24,maf};for(const k in row)push(k,row[k],demoT);derive(demoT);render()}
+demoTimer=setInterval(demoStep,500);for(let i=0;i<60;i++)demoStep();
+
+/* ---------- Bluetooth + ELM327 ---------- */
+const SVC=['0000fff0-0000-1000-8000-00805f9b34fb','0000ffe0-0000-1000-8000-00805f9b34fb','000018f0-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','0000ae30-0000-1000-8000-00805f9b34fb','0000beef-0000-1000-8000-00805f9b34fb'];
+let dev,wr,nt,buf='',waiter=null,running=false,isCAN=true;
+const enc=new TextEncoder(),dec=new TextDecoder();
+function onData(e){buf+=dec.decode(e.target.value);if(buf.includes('>')&&waiter){const r=buf.split('>')[0];buf='';const w=waiter;waiter=null;w(r)}}
+async function write(s){const d=enc.encode(s);for(let i=0;i<d.length;i+=20){const ch=d.slice(i,i+20);if(wr.properties.writeWithoutResponse&&!wr.properties.write)await wr.writeValueWithoutResponse(ch);else await wr.writeValue(ch)}}
+function send(cmd,ms=2500){return new Promise(async(res)=>{buf='';const to=setTimeout(()=>{if(waiter){waiter=null;res('')}},ms);waiter=r=>{clearTimeout(to);res(r)};try{await write(cmd+'\r')}catch(e){clearTimeout(to);waiter=null;res('')}})}
+const clean=r=>r.replace(/\r|\n/g,' ').replace(/SEARCHING\.\.\.|BUS INIT\.*|OK/gi,'').trim();
+function bytesFor(r,pid){const h=r.replace(/[^0-9A-F]/gi,'').toUpperCase(),i=h.indexOf('41'+pid);if(i<0)return null;const out=[];for(let j=i+4;j+1<h.length&&out.length<4;j+=2)out.push(parseInt(h.substr(j,2),16));return out}
+
+async function connect(){
+  if(!navigator.bluetooth){showWarn('Este navegador no permite Bluetooth en páginas web. En iPhone abre esta página con la app <b>Bluefy</b>; en Android, con Chrome.');return}
+  try{
+    status('Buscando adaptador…','busy');
+    dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SVC});
+    dev.addEventListener('gattserverdisconnected',()=>{running=false;live=false;status('Se perdió la conexión con el adaptador.','');$('conn').textContent='Conectar adaptador';$('dtc').disabled=true});
+    status('Conectando con '+(dev.name||'el adaptador')+'…','busy');
+    const srv=await dev.gatt.connect();
+    let svcs=[];try{svcs=await srv.getPrimaryServices()}catch(e){}
+    wr=nt=null;
+    for(const s of svcs){let cs=[];try{cs=await s.getCharacteristics()}catch(e){}
+      const n=cs.find(c=>c.properties.notify||c.properties.indicate),w=cs.find(c=>c.properties.write||c.properties.writeWithoutResponse);
+      if(n&&w){nt=n;wr=w;log('Servicio '+s.uuid);break}}
+    if(!wr){throw new Error('No encontré el canal de datos del adaptador. Puede que no sea un ELM327 Bluetooth LE.')}
+    await nt.startNotifications();nt.addEventListener('characteristicvaluechanged',onData);
+    status('Iniciando comunicación con el auto…','busy');
+    for(const c of ['ATZ','ATE0','ATL0','ATS0','ATH0','ATSP0']){const r=await send(c,c=='ATZ'?4000:2000);log(c+' → '+clean(r))}
+    const r0=await send('0100',8000);log('0100 → '+clean(r0));
+    if(!/41\s?00/i.test(r0.replace(/\s/g,' '))&&!/4100/i.test(r0.replace(/\s/g,''))){throw new Error('El adaptador responde, pero el auto no. Revisa que el contacto o el motor estén encendidos.')}
+    const dp=await send('ATDPN');isCAN=/[6-9AB]/i.test(clean(dp).replace(/^A/i,''));log('Protocolo '+clean(dp));
+    clearInterval(demoTimer);P.forEach(p=>S[p.k]=[]);dead={};t0=performance.now();live=true;running=true;
+    status('En vivo: '+(dev.name||'adaptador OBD'),'on');$('conn').textContent='Desconectar';$('dtc').disabled=false;hideWarn();
+    try{await navigator.wakeLock?.request('screen')}catch(e){}
+    loop();
+  }catch(e){
+    if(e.name=='NotFoundError'){status('No elegiste ningún adaptador.','');return}
+    status('No se pudo conectar.','');showWarn(esc(e.message||String(e)));log('Error: '+e);try{dev?.gatt?.disconnect()}catch(_){}
+  }
+}
+let busy=false;
+async function loop(){
+  let cycle=0,fails={};
+  while(running){
+    const list=P.filter(p=>(p.pid||p.at)&&!dead[p.k]&&(p.fast||cycle%5==0));
+    for(const p of list){
+      if(!running)break;
+      while(busy)await new Promise(r=>setTimeout(r,50));
+      if(p.at){const r=clean(await send(p.at));const v=parseFloat(r);if(isFinite(v))push(p.k,v,now());continue}
+      const r=await send('01'+p.pid),b=bytesFor(r,p.pid);
+      if(b&&b.length>=p.b){fails[p.k]=0;push(p.k,p.f(b[0],b[1]),now())}
+      else if(/NO DATA|\?/i.test(r)||r===''){fails[p.k]=(fails[p.k]||0)+1;if(fails[p.k]>=3){dead[p.k]=1;log(p.n+': sin soporte')}}
+    }
+    derive(now());render();cycle++;
+  }
+}
+function decodeDTC(h){const L='PCBU';const out=[];for(let i=0;i+3<h.length;i+=4){const w=h.substr(i,4);if(w=='0000')continue;const a=parseInt(w.substr(0,2),16);out.push(L[a>>6]+((a>>4)&3)+w[1]+w.substr(2))}return out}
+async function readDTC(){
+  busy=true;$('dtc').disabled=true;$('codesBox').hidden=false;$('codes').innerHTML='<div class="chk"><i class="dot na"></i><div><b>Leyendo…</b></div></div>';
+  try{
+    while(waiter)await new Promise(r=>setTimeout(r,50));
+    const r=await send('03',5000);log('03 → '+clean(r));
+    let codes=[];
+    for(const line of r.split(/\r|\n/)){let h=line.replace(/[^0-9A-F]/gi,'').toUpperCase();const i=h.indexOf('43');if(i<0)continue;h=h.slice(i+2);if(isCAN&&h.length%4==2)h=h.slice(2);codes=codes.concat(decodeDTC(h))}
+    codes=[...new Set(codes)];
+    $('codes').innerHTML=codes.length?codes.map(c=>`<div class="chk"><i class="dot bad"></i><div><b>${esc(c)}</b><p>${c[0]=='P'?'Motor o transmisión':c[0]=='C'?'Chasis (frenos, suspensión)':c[0]=='B'?'Carrocería':'Red de comunicación'}${c[1]=='0'?' · código genérico':' · código del fabricante'}</p></div></div>`).join(''):'<div class="chk"><i class="dot ok"></i><div><b>Sin códigos guardados</b><p>El computador del motor no reporta fallas.</p></div></div>';
+  }catch(e){$('codes').innerHTML='<div class="chk"><i class="dot warn"></i><div><b>No se pudieron leer</b></div></div>'}
+  busy=false;$('dtc').disabled=false;
+}
+function showWarn(h){$('warnBox').innerHTML=h;$('warnBox').hidden=false}
+function hideWarn(){$('warnBox').hidden=true}
+$('conn').addEventListener('click',()=>{if(live){running=false;try{dev.gatt.disconnect()}catch(e){}}else connect()});
+$('dtc').addEventListener('click',readDTC);
+if(!navigator.bluetooth)showWarn('Para conectarte en vivo abre esta página en la app <b>Bluefy</b> (iPhone) o en Chrome (Android). Mientras tanto ves datos de ejemplo.');
+}
+</script>
+</body>
+</html>
